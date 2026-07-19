@@ -1,12 +1,236 @@
-import { ScreenHeader } from '@/components/screen-header';
-import { ThemedView } from '@/components/themed-view';
+import { useCallback, useEffect, useState } from 'react';
+import { Feather } from '@expo/vector-icons';
+import { FlatList, StyleSheet, View } from 'react-native';
+
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/empty-state';
+import { ScreenHeader } from '@/components/screen-header';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { useToast } from '@/components/toast-provider';
+import { Radius, Spacing } from '@/constants/theme';
+import {
+  acceptBookingRequest,
+  declineBookingRequest,
+  fetchPendingBookingRequests,
+  subscribeToBookingRequests,
+} from '@/data/booking-requests';
+import { fetchJobsOnDate, hasSlotConflict } from '@/data/jobs';
+import { fetchMechanics } from '@/data/mechanics';
+import { formatFullDayLabel } from '@/domain/calendar';
+import { serviceLabelFor } from '@/domain/services';
+import { useRequireRole } from '@/hooks/use-require-role';
+import { useTheme } from '@/hooks/use-theme';
+import type { BookingRequest } from '@/types';
+
+type RequestRow = BookingRequest & { hasConflict: boolean };
 
 export default function AnfragenScreen() {
+  const role = useRequireRole('meister');
+  const theme = useTheme();
+  const { show } = useToast();
+
+  const [requests, setRequests] = useState<RequestRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [pending, mechanics] = await Promise.all([
+        fetchPendingBookingRequests(),
+        fetchMechanics(),
+      ]);
+      const mechanicIds = mechanics.map((m) => m.id);
+      const uniqueDates = [...new Set(pending.map((r) => r.requestedDate))];
+      const jobsByDate = new Map(
+        await Promise.all(
+          uniqueDates.map(async (date) => [date, await fetchJobsOnDate(date)] as const)
+        )
+      );
+      const rows: RequestRow[] = pending.map((r) => ({
+        ...r,
+        hasConflict: hasSlotConflict(jobsByDate.get(r.requestedDate) ?? [], r.requestedSlot, mechanicIds),
+      }));
+      setRequests(rows);
+    } catch {
+      show('Anfragen konnten nicht geladen werden.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [show]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+    return subscribeToBookingRequests(() => load());
+  }, [load]);
+
+  async function handleAccept(request: RequestRow) {
+    setPendingId(request.id);
+    try {
+      await acceptBookingRequest(request);
+      show('Anfrage angenommen — Auftrag im Kalender angelegt.');
+      load();
+    } catch {
+      show('Anfrage konnte nicht angenommen werden.', 'error');
+    } finally {
+      setPendingId(null);
+    }
+  }
+
+  async function handleDecline(request: RequestRow) {
+    setPendingId(request.id);
+    try {
+      await declineBookingRequest(request.id);
+      show('Anfrage abgelehnt.');
+      load();
+    } catch {
+      show('Anfrage konnte nicht abgelehnt werden.', 'error');
+    } finally {
+      setPendingId(null);
+    }
+  }
+
+  if (!role) return null;
+
   return (
-    <ThemedView style={{ flex: 1 }}>
-      <ScreenHeader title="Anfragen" />
-      <EmptyState icon="inbox" title="Keine neuen Anfragen" subtitle="Wird in Kürze angezeigt." />
+    <ThemedView style={styles.container}>
+      <FlatList
+        data={requests}
+        keyExtractor={(r) => r.id}
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={<ScreenHeader title="Anfragen" />}
+        ListEmptyComponent={
+          !loading ? (
+            <EmptyState
+              icon="inbox"
+              title="Keine neuen Anfragen"
+              subtitle="Neue Online-Buchungen von der Terminseite erscheinen hier live."
+            />
+          ) : null
+        }
+        renderItem={({ item }) => (
+          <ThemedView style={styles.cardWrap}>
+            <Card>
+              <View style={styles.topRow}>
+                <View style={styles.topRowText}>
+                  <ThemedText type="subtitle">{item.customerName}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {item.phone}
+                  </ThemedText>
+                </View>
+                <View style={[styles.serviceTag, { backgroundColor: theme.backgroundElement }]}>
+                  <ThemedText type="small">{serviceLabelFor(item.serviceType)}</ThemedText>
+                </View>
+              </View>
+
+              <DetailRow label="Fahrzeug" value={`${item.vehicleMake} ${item.vehicleModel}`} />
+              <DetailRow label="Kennzeichen" value={item.licensePlate} mono />
+              <DetailRow label="Kilometerstand" value={`${item.mileageKm.toLocaleString('de-DE')} km`} />
+              <DetailRow
+                label="Wunschtermin"
+                value={`${formatFullDayLabel(item.requestedDate)}, ${item.requestedSlot}`}
+              />
+
+              {item.note && (
+                <ThemedView type="backgroundElement" style={styles.note}>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    „{item.note}“
+                  </ThemedText>
+                </ThemedView>
+              )}
+
+              {item.hasConflict && (
+                <View style={styles.conflictHint}>
+                  <Feather name="alert-triangle" size={14} color={theme.destructive} />
+                  <ThemedText type="small" style={{ color: theme.destructive, flex: 1 }}>
+                    Alle Mechaniker sind zu dieser Uhrzeit bereits verplant.
+                  </ThemedText>
+                </View>
+              )}
+
+              <View style={styles.actions}>
+                <Button
+                  title="Annehmen"
+                  loading={pendingId === item.id}
+                  disabled={pendingId !== null}
+                  onPress={() => handleAccept(item)}
+                  style={styles.actionButton}
+                />
+                <Button
+                  title="Ablehnen"
+                  variant="outline"
+                  loading={false}
+                  disabled={pendingId !== null}
+                  onPress={() => handleDecline(item)}
+                  style={styles.actionButton}
+                />
+              </View>
+            </Card>
+          </ThemedView>
+        )}
+      />
     </ThemedView>
   );
 }
+
+function DetailRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <View style={styles.detailRow}>
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+      <ThemedText type={mono ? 'monoBold' : 'small'}>{value}</ThemedText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  list: {
+    paddingBottom: Spacing.six,
+  },
+  cardWrap: {
+    paddingHorizontal: Spacing.four,
+    paddingBottom: Spacing.three,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  topRowText: {
+    flex: 1,
+    gap: 2,
+  },
+  serviceTag: {
+    borderRadius: Radius.full,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 4,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  note: {
+    borderRadius: Radius.sm,
+    padding: Spacing.two,
+  },
+  conflictHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  actionButton: {
+    flex: 1,
+  },
+});

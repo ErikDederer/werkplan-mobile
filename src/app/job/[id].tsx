@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { AssignSheet } from '@/components/assign-sheet';
+import { MechanicAvatar } from '@/components/mechanic-avatar';
+import { RescheduleSheet } from '@/components/reschedule-sheet';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { PartsChecklist } from '@/components/parts-checklist';
@@ -10,22 +13,38 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useToast } from '@/components/toast-provider';
 import { Spacing } from '@/constants/theme';
-import { fetchJob, subscribeToJob, updateJobNotes, updateJobStatus } from '@/data/jobs';
+import {
+  assignMechanic,
+  fetchJob,
+  fetchJobsOnDate,
+  rescheduleJob,
+  subscribeToJob,
+  updateJobNotes,
+  updateJobStatus,
+} from '@/data/jobs';
 import { updatePartStatus } from '@/data/job-parts';
+import { fetchMechanics } from '@/data/mechanics';
 import { formatFullDayLabel } from '@/domain/calendar';
 import { useTheme } from '@/hooks/use-theme';
-import type { JobStatus, JobWithParts, PartStatus } from '@/types';
+import { useRole } from '@/state/role-context';
+import type { JobStatus, JobWithParts, Mechanic, PartStatus } from '@/types';
 import { Feather } from '@expo/vector-icons';
 
 export default function JobDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
   const { show } = useToast();
+  const { role } = useRole();
+  const isMeister = role?.kind === 'meister';
 
   const [job, setJob] = useState<JobWithParts | null>(null);
   const [loading, setLoading] = useState(true);
   const [notes, setNotes] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
+  const [mechanics, setMechanics] = useState<Mechanic[]>([]);
+  const [jobsOnJobDate, setJobsOnJobDate] = useState<JobWithParts[]>([]);
+  const [assignSheetOpen, setAssignSheetOpen] = useState(false);
+  const [rescheduleSheetOpen, setRescheduleSheetOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -44,6 +63,44 @@ export default function JobDetailScreen() {
     load();
     return subscribeToJob(id, load);
   }, [id, load]);
+
+  useEffect(() => {
+    if (!isMeister) return;
+    fetchMechanics()
+      .then(setMechanics)
+      .catch(() => show('Mechaniker konnten nicht geladen werden.', 'error'));
+  }, [isMeister, show]);
+
+  useEffect(() => {
+    if (!isMeister || !assignSheetOpen || !job) return;
+    fetchJobsOnDate(job.date)
+      .then(setJobsOnJobDate)
+      .catch(() => show('Auslastung konnte nicht geladen werden.', 'error'));
+  }, [isMeister, assignSheetOpen, job, show]);
+
+  async function handleReassign(mechanicId: string) {
+    if (!job) return;
+    try {
+      await assignMechanic(job.id, mechanicId);
+      show('Mechaniker zugewiesen.');
+      setAssignSheetOpen(false);
+      load();
+    } catch {
+      show('Zuweisung fehlgeschlagen.', 'error');
+    }
+  }
+
+  async function handleReschedule(date: string, slot: string) {
+    if (!job) return;
+    try {
+      await rescheduleJob(job.id, date, slot);
+      show('Termin verschoben.');
+      setRescheduleSheetOpen(false);
+      load();
+    } catch {
+      show('Termin konnte nicht verschoben werden.', 'error');
+    }
+  }
 
   async function handleStatusChange(status: JobStatus) {
     if (!job) return;
@@ -153,7 +210,44 @@ export default function JobDetailScreen() {
               {formatFullDayLabel(job.date)}, {job.slot}
             </ThemedText>
           </View>
+          {isMeister && (
+            <Button
+              title="Termin verschieben"
+              variant="outline"
+              onPress={() => setRescheduleSheetOpen(true)}
+            />
+          )}
         </Card>
+
+        {isMeister && (
+          <Card>
+            <ThemedText type="subtitle" style={styles.sectionTitle}>
+              Zuweisung
+            </ThemedText>
+            <View style={styles.rowBetween}>
+              {job.mechanicId ? (
+                (() => {
+                  const mechanic = mechanics.find((m) => m.id === job.mechanicId);
+                  return mechanic ? (
+                    <View style={styles.mechanicRow}>
+                      <MechanicAvatar initials={mechanic.initials} colorHex={mechanic.colorHex} size="sm" />
+                      <ThemedText type="default">{mechanic.name}</ThemedText>
+                    </View>
+                  ) : (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      Wird geladen…
+                    </ThemedText>
+                  );
+                })()
+              ) : (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Nicht zugewiesen
+                </ThemedText>
+              )}
+              <Button title="Neu zuweisen" variant="secondary" onPress={() => setAssignSheetOpen(true)} />
+            </View>
+          </Card>
+        )}
 
         <Card>
           <ThemedText type="subtitle" style={styles.sectionTitle}>
@@ -193,6 +287,28 @@ export default function JobDetailScreen() {
           />
         </Card>
       </ScrollView>
+
+      {isMeister && (
+        <>
+          <AssignSheet
+            visible={assignSheetOpen}
+            onClose={() => setAssignSheetOpen(false)}
+            mechanics={mechanics}
+            jobsOnDate={jobsOnJobDate}
+            date={job.date}
+            currentMechanicId={job.mechanicId}
+            onAssign={handleReassign}
+          />
+          <RescheduleSheet
+            visible={rescheduleSheetOpen}
+            onClose={() => setRescheduleSheetOpen(false)}
+            mechanics={mechanics}
+            initialDate={job.date}
+            initialSlot={job.slot}
+            onConfirm={handleReschedule}
+          />
+        </>
+      )}
     </ThemedView>
   );
 }
@@ -217,6 +333,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   callRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  mechanicRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
