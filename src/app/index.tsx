@@ -1,98 +1,189 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { useEffect, useState } from 'react';
+import { router } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
+import { MechanicAvatar } from '@/components/mechanic-avatar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
+import { fetchMechanics } from '@/data/mechanics';
+import { useTheme } from '@/hooks/use-theme';
+import { useRole } from '@/state/role-context';
+import type { Mechanic } from '@/types';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
+function homeRouteFor(role: NonNullable<ReturnType<typeof useRole>['role']>) {
+  return role.kind === 'meister' ? '/(meister)/heute' : '/(mechanic)/tag';
 }
 
-export default function HomeScreen() {
+export default function RolePickerScreen() {
+  const theme = useTheme();
+  const { role, isLoading, setRole } = useRole();
+  const [mechanics, setMechanics] = useState<Mechanic[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (role) {
+      router.replace(homeRouteFor(role));
+      SplashScreen.hideAsync();
+      return;
+    }
+    fetchMechanics()
+      .then(setMechanics)
+      .catch(() => setLoadError(true))
+      .finally(() => SplashScreen.hideAsync());
+  }, [isLoading, role]);
+
+  async function chooseMeister() {
+    await setRole({ kind: 'meister' });
+    router.replace('/(meister)/heute');
+  }
+
+  async function chooseMechanic(mechanic: Mechanic) {
+    await setRole({
+      kind: 'mechanic',
+      mechanicId: mechanic.id,
+      name: mechanic.name,
+      initials: mechanic.initials,
+      colorHex: mechanic.colorHex,
+    });
+    router.replace('/(mechanic)/tag');
+  }
+
+  if (isLoading || role) {
+    return (
+      <ThemedView style={styles.center}>
+        <ActivityIndicator color={theme.primary} />
+      </ThemedView>
+    );
+  }
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
+        <ThemedText type="title" style={styles.heading}>
+          Wer sind Sie?
+        </ThemedText>
+        <ThemedText themeColor="textSecondary" style={styles.subheading}>
+          Wählen Sie Ihre Rolle aus. Sie können das jederzeit in den Einstellungen ändern.
         </ThemedText>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
+        {loadError ? (
+          <ThemedText themeColor="destructive" style={styles.subheading}>
+            Verbindung zur Datenbank fehlgeschlagen. Bitte prüfen Sie die Supabase-Konfiguration
+            (siehe README).
+          </ThemedText>
+        ) : (
+          <FlatList
+            data={mechanics ?? []}
+            keyExtractor={(m) => m.id}
+            contentContainerStyle={styles.list}
+            ListHeaderComponent={
+              <RoleCard
+                title="Meister"
+                subtitle="Kalender, Zuweisung, Anfragen"
+                accessoryColor={theme.primary}
+                onPress={chooseMeister}
+              />
+            }
+            renderItem={({ item }) => (
+              <RoleCard
+                title={item.name}
+                subtitle="Mechaniker"
+                avatar={<MechanicAvatar initials={item.initials} colorHex={item.colorHex} size="lg" />}
+                onPress={() => chooseMechanic(item)}
+              />
+            )}
           />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
+        )}
       </SafeAreaView>
     </ThemedView>
+  );
+}
+
+function RoleCard({
+  title,
+  subtitle,
+  avatar,
+  accessoryColor,
+  onPress,
+}: {
+  title: string;
+  subtitle: string;
+  avatar?: React.ReactNode;
+  accessoryColor?: string;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}>
+      {({ pressed }) => (
+        <ThemedView
+          type="backgroundElement"
+          style={[styles.card, { opacity: pressed ? 0.7 : 1 }]}>
+          {avatar ?? (
+            <View style={[styles.meisterBadge, { backgroundColor: accessoryColor ?? theme.primary }]}>
+              <ThemedText type="subtitle" style={{ color: theme.primaryForeground }}>
+                M
+              </ThemedText>
+            </View>
+          )}
+          <View style={styles.cardText}>
+            <ThemedText type="subtitle">{title}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {subtitle}
+            </ThemedText>
+          </View>
+        </ThemedView>
+      )}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
     justifyContent: 'center',
-    flexDirection: 'row',
   },
   safeArea: {
     flex: 1,
     paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.five,
+  },
+  heading: {
+    marginBottom: Spacing.one,
+  },
+  subheading: {
+    marginBottom: Spacing.four,
+  },
+  list: {
+    gap: Spacing.three,
+    paddingBottom: Spacing.six,
+  },
+  card: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    borderRadius: Radius.lg,
+    padding: Spacing.three,
+    marginBottom: Spacing.three,
+    minHeight: 72,
   },
-  heroSection: {
+  meisterBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  cardText: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+    gap: 2,
   },
 });
