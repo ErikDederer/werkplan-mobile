@@ -1,56 +1,112 @@
-# Welcome to your Expo app 👋
+# WerkPlan Mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Expo (React Native) companion app for [WerkPlan](../werkplan), the
+Kfz-Werkstatt web dashboard. Mechaniker sehen und aktualisieren ihre
+Aufträge vom Werkstattboden aus, der Meister behält die Auslastung im
+Blick und bearbeitet eingehende Online-Anfragen — alles auf demselben
+Supabase-Projekt wie die Web-App, live synchronisiert. Demo-Projekt ohne
+echte Anmeldung.
 
-## Get started
+## Setup
 
-1. Install dependencies
-
+1. **Supabase-Projekt**: dasselbe gemeinsame Projekt wie [../werkplan](../werkplan)
+   und [../autowerkstatt-online-buchung](../autowerkstatt-online-buchung).
+2. `.env.example` nach `.env.local` kopieren und ausfüllen:
+   - `EXPO_PUBLIC_SUPABASE_URL`
+   - `EXPO_PUBLIC_SUPABASE_ANON_KEY` — die **legacy JWT anon key** (siehe
+     Kommentar in `.env.example`, warum nicht der neue
+     `sb_publishable_...`-Key)
+3. **RLS-Policies anwenden** (einmalig, siehe "Datenbank & Demo" unten):
+   `supabase/mobile-rls-policies.sql` gegen das gemeinsame Projekt
+   ausführen (Supabase SQL Editor oder MCP — nicht `drizzle-kit migrate`,
+   siehe Kommentar in der Datei).
+4. Abhängigkeiten installieren:
    ```bash
    npm install
    ```
-
-2. Start the app
-
+5. Starten:
    ```bash
    npx expo start
    ```
+   QR-Code mit [Expo Go](https://expo.dev/go) auf dem Handy scannen, oder
+   `i`/`a` für iOS-Simulator/Android-Emulator im Terminal drücken.
 
-In the output, you'll find options to open the app in a
+## Rollen
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+Beim ersten Start fragt die App: **Meister** oder einer der vier
+Mechaniker (aus `mechanics` geladen, Avatar = Initialen auf ihrer
+`color_hex`). Die Auswahl wird lokal per AsyncStorage gespeichert und
+ist über das Zahnrad-Icon oben rechts auf jedem Tab jederzeit änderbar
+(Einstellungen-Modal). Keine echte Anmeldung — jedes Gerät wählt einfach
+eine Rolle.
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+- **Mechaniker**: *Mein Tag* (heutige Aufträge, live), *Woche*
+  (Mo–Fr, eigene Auslastung), Auftragsdetail (Status-Stepper,
+  Ersatzteil-Checkliste, Notiz, Kunde anrufen).
+- **Meister**: *Heute* (KPIs, nicht zugewiesener Pool, Mechaniker-
+  Abschnitte), *Anfragen* (Online-Buchungen annehmen/ablehnen),
+  Auftragsdetail zusätzlich mit Neuzuweisung und Terminverschiebung.
 
-## Get a fresh project
+## Datenbank & Demo
 
-When you're ready, run:
+Diese App hat **kein eigenes Backend** — sie spricht direkt mit
+Postgres vom Gerät aus, über `@supabase/supabase-js` und den anon key.
+Das unterscheidet sie von der Web-App: WerkPlan liest/schreibt
+`mechanics`/`jobs`/`job_parts` ausschließlich über eine serverseitige
+Drizzle/Postgres-Verbindung, die RLS umgeht, und aktiviert deshalb
+*bare* RLS (keine Policies) auf diesen drei Tabellen — der anon key ist
+dort absichtlich ausgesperrt (siehe `werkplan/drizzle/0001_enable_rls_internal_tables.sql`
+und `ARCHITECTURE.md` dort).
 
-```bash
-npm run reset-project
+Damit diese App überhaupt lesen/schreiben kann, braucht der anon key
+echte Policies auf `mechanics`, `jobs`, `job_parts` und (für
+Annehmen/Ablehnen) `booking_requests`, plus `jobs` in der
+`supabase_realtime`-Publication für die Live-Updates in *Mein Tag* und
+*Heute`. All das steht in
+[`supabase/mobile-rls-policies.sql`](supabase/mobile-rls-policies.sql)
+mit Begründung — einmalig gegen das gemeinsame Projekt ausführen, bevor
+die App Daten anzeigt.
+
+Das ist so offen wie der Rest der Demo (auf der Web-Seite kann jeder
+Besucher schon Aufträge verschieben) und wird über denselben nächtlichen
+Reset zurückgesetzt, den `werkplan`s `README.md`/`ARCHITECTURE.md`
+beschreibt — diese App bringt keinen eigenen Reset-Mechanismus mit.
+
+## Produktionshinweise
+
+Für eine echte Version (nicht Teil dieser Demo):
+
+- **Supabase Auth**: ein Werkstatt-Account pro Werkstatt, Anmeldung statt
+  lokalem Rollen-Picker.
+- **Row Level Security**: die offenen anon-Policies aus
+  `mobile-rls-policies.sql` durch Policies ersetzen, die auf
+  `auth.uid()`/die Werkstatt des angemeldeten Nutzers scopen (siehe
+  `werkplan/ARCHITECTURE.md#future-real-multi-tenant-version` für den
+  vollen Plan inkl. `workshop_id`-Spalte).
+- **Push-Benachrichtigungen**: `expo-notifications` für neue
+  Zuweisungen (Mechaniker) und neue Anfragen (Meister), statt nur der
+  In-App-Realtime-Highlights/Badges.
+- **Offline-Verhalten**: aktuell kein Offline-Cache — ein Verbindungsabbruch
+  in der Werkstatthalle zeigt nur eine Fehlermeldung/Toast, es wird nichts
+  lokal gepuffert.
+
+## Struktur
+
+```
+src/
+  app/            expo-router: (mechanic) und (meister) Tab-Gruppen,
+                  gemeinsame job/[id]- und settings-Routen
+  components/     UI-Bausteine (Card, Button, JobCard, StatusStepper, …)
+  data/           Supabase-Queries/-Mutations + Realtime-Subscriptions
+  domain/         Reine Business-Logik, nahezu 1:1 aus werkplan/lib/domain
+                  portiert (Statusfarben, Kalender, Auslastung)
+  state/          Rollen-Auswahl (AsyncStorage)
+  types/          Geteilte Typen (spiegeln werkplan/lib/repositories/types.ts)
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Scripts
 
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- `npm run start` / `npx expo start` — Dev-Server
+- `npm run ios` / `npm run android` / `npm run web`
+- `npx expo lint` — ESLint
+- `npx tsc --noEmit` — Type-Check
