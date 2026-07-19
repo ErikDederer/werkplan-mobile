@@ -109,4 +109,11 @@ export type NewJobInput = {
 /** Locally-persisted role selection (AsyncStorage). */
 export type AppRole =
   | { kind: 'meister' }
-  | { kind: 'mechanic'; mechanicId: string; name: string; initials: string; colorHex: string };
+  | {
+      kind: 'mechanic';
+      mechanicId: string;
+      name: string;
+      initials: string;
+      colorHex: string;
+      dailyCapacityHours: number;
+    };
