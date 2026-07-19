@@ -9,6 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
 import { fetchMechanics } from '@/data/mechanics';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { useTheme } from '@/hooks/use-theme';
 import { useRole } from '@/state/role-context';
 import type { Mechanic } from '@/types';
@@ -73,8 +74,9 @@ export default function RolePickerScreen() {
 
         {loadError ? (
           <ThemedText themeColor="destructive" style={styles.subheading}>
-            Verbindung zur Datenbank fehlgeschlagen. Bitte prüfen Sie die Supabase-Konfiguration
-            (siehe README).
+            {isSupabaseConfigured
+              ? 'Verbindung zur Datenbank fehlgeschlagen. Bitte prüfen Sie die RLS-Policies (supabase/mobile-rls-policies.sql) und Ihre Internetverbindung.'
+              : 'Keine Supabase-Konfiguration gefunden. Bitte EXPO_PUBLIC_SUPABASE_URL und EXPO_PUBLIC_SUPABASE_ANON_KEY setzen (siehe .env.example und README).'}
           </ThemedText>
         ) : (
           <FlatList
