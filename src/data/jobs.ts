@@ -175,6 +175,25 @@ export function subscribeToMechanicJobs(mechanicId: string, onChange: () => void
   };
 }
 
+export function subscribeToJob(jobId: string, onChange: () => void) {
+  const channel = supabase
+    .channel(`job_${jobId}`)
+    .on(
+      'postgres_changes',
+      { event: 'UPDATE', schema: 'public', table: 'jobs', filter: `id=eq.${jobId}` },
+      onChange
+    )
+    .on(
+      'postgres_changes',
+      { event: 'UPDATE', schema: 'public', table: 'job_parts', filter: `job_id=eq.${jobId}` },
+      onChange
+    )
+    .subscribe();
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
 export function subscribeToAllJobs(onChange: () => void) {
   const channel = supabase
     .channel('jobs_all_changes')

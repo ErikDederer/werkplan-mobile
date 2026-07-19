@@ -36,6 +36,7 @@ export default function SettingsScreen() {
       name: mechanic.name,
       initials: mechanic.initials,
       colorHex: mechanic.colorHex,
+      dailyCapacityHours: mechanic.dailyCapacityHours,
     });
     router.replace('/(mechanic)/tag');
   }
