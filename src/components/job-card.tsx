@@ -10,14 +10,22 @@ import { JOB_STATUS_TONE } from '@/domain/status-styles';
 import { useTheme } from '@/hooks/use-theme';
 import { JOB_STATUS_LABELS, type JobWithParts } from '@/types';
 
-export function JobCard({ job, highlighted }: { job: JobWithParts; highlighted?: boolean }) {
+export function JobCard({
+  job,
+  highlighted,
+  onPress,
+}: {
+  job: JobWithParts;
+  highlighted?: boolean;
+  onPress?: () => void;
+}) {
   const theme = useTheme();
   const missingParts = job.parts.some((p) => p.status !== 'geliefert');
 
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.push(`/job/${job.id}`)}
+      onPress={onPress ?? (() => router.push(`/job/${job.id}`))}
       style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1 }]}>
       <Card
         style={[
