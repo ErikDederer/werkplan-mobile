@@ -21,18 +21,20 @@ export function WebTabBar({ tabs }: { tabs: WebTab[] }) {
   return (
     <Tabs>
       <TabSlot style={{ height: '100%' }} />
+      {/* Tabs.js's parser requires TabList to be a *direct* child of Tabs,
+          and (with asChild) its target's children to *be* the TabTrigger
+          array with nothing else in between — so positioning has to live
+          on this one element, not a wrapper around or inside it. */}
       <TabList asChild>
-        <View style={styles.tabListContainer}>
-          <ThemedView type="backgroundElement" style={styles.innerContainer}>
-            {tabs.map((tab) => (
-              <TabTrigger key={tab.name} name={tab.name} href={tab.href} asChild>
-                <TabButton icon={tab.icon} badge={tab.badge}>
-                  {tab.label}
-                </TabButton>
-              </TabTrigger>
-            ))}
-          </ThemedView>
-        </View>
+        <ThemedView type="backgroundElement" style={styles.tabBar}>
+          {tabs.map((tab) => (
+            <TabTrigger key={tab.name} name={tab.name} href={tab.href} asChild>
+              <TabButton icon={tab.icon} badge={tab.badge}>
+                {tab.label}
+              </TabButton>
+            </TabTrigger>
+          ))}
+        </ThemedView>
       </TabList>
     </Tabs>
   );
@@ -68,16 +70,10 @@ function TabButton({
 }
 
 const styles = StyleSheet.create({
-  tabListContainer: {
+  tabBar: {
     position: 'absolute',
-    bottom: 0,
-    width: '100%',
-    padding: Spacing.three,
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexDirection: 'row',
-  },
-  innerContainer: {
+    bottom: Spacing.three,
+    alignSelf: 'center',
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.five,
