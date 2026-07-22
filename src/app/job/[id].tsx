@@ -59,7 +59,6 @@ export default function JobDetailScreen() {
   }, [id, show]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
     return subscribeToJob(id, load);
   }, [id, load]);

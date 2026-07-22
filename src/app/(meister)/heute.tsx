@@ -46,7 +46,6 @@ export default function HeuteScreen() {
   }, [today, show]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
     return subscribeToAllJobs(() => load());
   }, [load]);
