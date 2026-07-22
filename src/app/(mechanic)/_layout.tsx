@@ -1,17 +1,21 @@
-import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { Feather } from '@expo/vector-icons';
+import { Icon, Label, NativeTabs, VectorIcon } from 'expo-router/unstable-native-tabs';
 
 export default function MechanicTabLayout() {
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="tag">
-        <NativeTabs.Trigger.Label>Mein Tag</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'checklist', selected: 'checklist' }} md="checklist" />
+        <Label>Mein Tag</Label>
+        <Icon
+          sf={{ default: 'checklist', selected: 'checklist' }}
+          androidSrc={<VectorIcon family={Feather} name="check-square" />}
+        />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="woche">
-        <NativeTabs.Trigger.Label>Woche</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
+        <Label>Woche</Label>
+        <Icon
           sf={{ default: 'calendar', selected: 'calendar' }}
-          md="calendar_month"
+          androidSrc={<VectorIcon family={Feather} name="calendar" />}
         />
       </NativeTabs.Trigger>
     </NativeTabs>

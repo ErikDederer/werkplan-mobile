@@ -61,7 +61,6 @@ export default function AnfragenScreen() {
   }, [show]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
     return subscribeToBookingRequests(() => load());
   }, [load]);

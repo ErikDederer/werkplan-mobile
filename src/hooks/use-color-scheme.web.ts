@@ -8,9 +8,6 @@ export function useColorScheme() {
   const [hasHydrated, setHasHydrated] = useState(false);
 
   useEffect(() => {
-    // Mount-detection for SSR/hydration parity, not state sync — the
-    // recognized exception to react-hooks/set-state-in-effect.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setHasHydrated(true);
   }, []);
 

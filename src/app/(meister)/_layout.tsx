@@ -1,4 +1,5 @@
-import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { Feather } from '@expo/vector-icons';
+import { Badge, Icon, Label, NativeTabs, VectorIcon } from 'expo-router/unstable-native-tabs';
 
 import { usePendingRequestsCount } from '@/hooks/use-pending-requests-count';
 
@@ -8,18 +9,19 @@ export default function MeisterTabLayout() {
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="heute">
-        <NativeTabs.Trigger.Label>Heute</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
+        <Label>Heute</Label>
+        <Icon
+          sf={{ default: 'house', selected: 'house.fill' }}
+          androidSrc={<VectorIcon family={Feather} name="home" />}
+        />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="anfragen">
-        <NativeTabs.Trigger.Label>Anfragen</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
+        <Label>Anfragen</Label>
+        <Icon
           sf={{ default: 'tray', selected: 'tray.full.fill' }}
-          md="inbox"
+          androidSrc={<VectorIcon family={Feather} name="inbox" />}
         />
-        {pendingCount > 0 && (
-          <NativeTabs.Trigger.Badge>{String(pendingCount)}</NativeTabs.Trigger.Badge>
-        )}
+        {pendingCount > 0 && <Badge>{String(pendingCount)}</Badge>}
       </NativeTabs.Trigger>
     </NativeTabs>
   );

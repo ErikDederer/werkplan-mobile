@@ -64,9 +64,6 @@ export default function MeinTagScreen() {
 
   useEffect(() => {
     if (!role) return;
-    // Initial fetch + realtime subscription — the two documented reasons to
-    // use an effect, both of which end in a setState by nature.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
     return subscribeToMechanicJobs(role.mechanicId, () => load());
   }, [role, load]);

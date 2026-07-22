@@ -53,7 +53,6 @@ export default function WocheScreen() {
 
   useEffect(() => {
     if (!role) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
     return subscribeToMechanicJobs(role.mechanicId, () => load());
   }, [role, load]);

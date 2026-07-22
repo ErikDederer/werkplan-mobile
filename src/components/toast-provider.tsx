@@ -19,7 +19,7 @@ export function useToast() {
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const scheme = useColorScheme();
-  const theme = Colors[scheme === 'unspecified' || !scheme ? 'light' : scheme];
+  const theme = Colors[scheme ?? 'light'];
   const [toast, setToast] = useState<ToastState>(null);
   const [opacity] = useState(() => new Animated.Value(0));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -44,7 +44,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={{ show }}>
       {children}
       {toast && (
-        <SafeAreaView pointerEvents="none" style={styles.overlay}>
+        <SafeAreaView style={[styles.overlay, { pointerEvents: 'none' }]}>
           <Animated.View
             style={[
               styles.toast,

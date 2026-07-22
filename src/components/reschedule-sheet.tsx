@@ -45,7 +45,6 @@ export function RescheduleSheet({
 
   useEffect(() => {
     if (!visible) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     fetchJobsOnDate(date)
       .then((jobsOnDate) => {
