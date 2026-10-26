@@ -16,10 +16,11 @@ import {
   fetchPendingBookingRequests,
   subscribeToBookingRequests,
 } from '@/data/booking-requests';
+import { friendlyError } from '@/data/errors';
 import { fetchJobsOnDate, hasSlotConflict } from '@/data/jobs';
 import { fetchMechanics } from '@/data/mechanics';
+import { fetchServiceLabels } from '@/data/services';
 import { formatFullDayLabel } from '@/domain/calendar';
-import { serviceLabelFor } from '@/domain/services';
 import { useRequireRole } from '@/hooks/use-require-role';
 import { useTheme } from '@/hooks/use-theme';
 import type { BookingRequest } from '@/types';
@@ -32,15 +33,18 @@ export default function AnfragenScreen() {
   const { show } = useToast();
 
   const [requests, setRequests] = useState<RequestRow[]>([]);
+  const [labels, setLabels] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [pending, mechanics] = await Promise.all([
+      const [pending, mechanics, serviceLabels] = await Promise.all([
         fetchPendingBookingRequests(),
         fetchMechanics(),
+        fetchServiceLabels(),
       ]);
+      setLabels(serviceLabels);
       const mechanicIds = mechanics.map((m) => m.id);
       const uniqueDates = [...new Set(pending.map((r) => r.requestedDate))];
       const jobsByDate = new Map(
@@ -66,13 +70,14 @@ export default function AnfragenScreen() {
   }, [load]);
 
   async function handleAccept(request: RequestRow) {
+    if (!role) return;
     setPendingId(request.id);
     try {
-      await acceptBookingRequest(request);
-      show('Anfrage angenommen — Auftrag im Kalender angelegt.');
+      await acceptBookingRequest(request, labels[request.serviceType] ?? request.serviceType, role.workshopId);
+      show('Anfrage angenommen — bitte noch einen Mechaniker zuweisen.');
       load();
-    } catch {
-      show('Anfrage konnte nicht angenommen werden.', 'error');
+    } catch (err) {
+      show(friendlyError(err, 'Anfrage konnte nicht angenommen werden.'), 'error');
     } finally {
       setPendingId(null);
     }
@@ -120,13 +125,15 @@ export default function AnfragenScreen() {
                   </ThemedText>
                 </View>
                 <View style={[styles.serviceTag, { backgroundColor: theme.backgroundElement }]}>
-                  <ThemedText type="small">{serviceLabelFor(item.serviceType)}</ThemedText>
+                  <ThemedText type="small">{labels[item.serviceType] ?? item.serviceType}</ThemedText>
                 </View>
               </View>
 
               <DetailRow label="Fahrzeug" value={`${item.vehicleMake} ${item.vehicleModel}`} />
               <DetailRow label="Kennzeichen" value={item.licensePlate} mono />
-              <DetailRow label="Kilometerstand" value={`${item.mileageKm.toLocaleString('de-DE')} km`} />
+              {item.mileageKm !== null && (
+                <DetailRow label="Kilometerstand" value={`${item.mileageKm.toLocaleString('de-DE')} km`} />
+              )}
               <DetailRow
                 label="Wunschtermin"
                 value={`${formatFullDayLabel(item.requestedDate)}, ${item.requestedSlot}`}

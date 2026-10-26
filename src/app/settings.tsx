@@ -1,126 +1,59 @@
-import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MechanicAvatar } from '@/components/mechanic-avatar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { useToast } from '@/components/toast-provider';
+import { Button } from '@/components/ui/button';
 import { Radius, Spacing } from '@/constants/theme';
-import { fetchMechanics } from '@/data/mechanics';
 import { useTheme } from '@/hooks/use-theme';
 import { useRole } from '@/state/role-context';
-import type { Mechanic } from '@/types';
 
 export default function SettingsScreen() {
-  const { role, setRole } = useRole();
-  const { show } = useToast();
-  const [mechanics, setMechanics] = useState<Mechanic[]>([]);
+  const theme = useTheme();
+  const { role, signOut } = useRole();
 
-  useEffect(() => {
-    fetchMechanics()
-      .then(setMechanics)
-      .catch(() => show('Mechaniker konnten nicht geladen werden.', 'error'));
-  }, [show]);
-
-  async function chooseMeister() {
-    await setRole({ kind: 'meister' });
-    router.replace('/(meister)/heute');
-  }
-
-  async function chooseMechanic(mechanic: Mechanic) {
-    await setRole({
-      kind: 'mechanic',
-      mechanicId: mechanic.id,
-      name: mechanic.name,
-      initials: mechanic.initials,
-      colorHex: mechanic.colorHex,
-      dailyCapacityHours: mechanic.dailyCapacityHours,
-    });
-    router.replace('/(mechanic)/tag');
+  async function handleSignOut() {
+    await signOut();
+    router.replace('/');
   }
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['bottom']}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.sectionLabel}>
-          Aktuelle Rolle
+          Angemeldet als
         </ThemedText>
         <ThemedView type="backgroundElement" style={styles.currentRole}>
           {role?.kind === 'mechanic' ? (
-            <>
-              <MechanicAvatar initials={role.initials} colorHex={role.colorHex} />
-              <ThemedText type="subtitle">{role.name}</ThemedText>
-            </>
+            <MechanicAvatar initials={role.initials} colorHex={role.colorHex} />
           ) : (
-            <ThemedText type="subtitle">Meister</ThemedText>
+            <View style={[styles.meisterBadge, { backgroundColor: theme.primary }]}>
+              <ThemedText type="smallBold" style={{ color: theme.primaryForeground }}>
+                M
+              </ThemedText>
+            </View>
           )}
+          <View style={styles.roleText}>
+            <ThemedText type="subtitle">{role?.kind === 'mechanic' ? role.name : 'Meister'}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {role?.email}
+            </ThemedText>
+          </View>
         </ThemedView>
 
-        <ThemedText type="small" themeColor="textSecondary" style={styles.sectionLabel}>
-          Rolle wechseln
+        <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
+          {role?.kind === 'mechanic'
+            ? 'Sie sehen Ihre eigenen Aufträge und können Status, Teile und Notizen pflegen. Termine verschieben oder zuweisen kann nur der Meister.'
+            : 'Sie sehen alle Aufträge Ihrer Werkstatt, können zuweisen, verschieben und Online-Anfragen bearbeiten.'}
         </ThemedText>
-        <FlatList
-          data={mechanics}
-          keyExtractor={(m) => m.id}
-          contentContainerStyle={styles.list}
-          ListHeaderComponent={
-            <RoleRow title="Meister" onPress={chooseMeister} disabled={role?.kind === 'meister'} />
-          }
-          renderItem={({ item }) => (
-            <RoleRow
-              title={item.name}
-              avatar={<MechanicAvatar initials={item.initials} colorHex={item.colorHex} />}
-              onPress={() => chooseMechanic(item)}
-              disabled={role?.kind === 'mechanic' && role.mechanicId === item.id}
-            />
-          )}
-        />
 
-        <ThemedText type="small" themeColor="textSecondary" style={styles.footnote}>
-          Demo-Projekt ohne echte Anmeldung — die Rolle wird nur lokal auf diesem Gerät
-          gespeichert.
-        </ThemedText>
+        <View style={styles.footer}>
+          <Button title="Abmelden" variant="outline" onPress={handleSignOut} />
+        </View>
       </SafeAreaView>
     </ThemedView>
-  );
-}
-
-function RoleRow({
-  title,
-  avatar,
-  onPress,
-  disabled,
-}: {
-  title: string;
-  avatar?: React.ReactNode;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}>
-      {avatar ?? (
-        <View style={[styles.meisterBadge, { backgroundColor: theme.primary }]}>
-          <ThemedText type="smallBold" style={{ color: theme.primaryForeground }}>
-            M
-          </ThemedText>
-        </View>
-      )}
-      <ThemedText type="default" style={styles.rowTitle}>
-        {title}
-      </ThemedText>
-      {disabled && (
-        <ThemedText type="small" themeColor="textSecondary">
-          aktiv
-        </ThemedText>
-      )}
-    </Pressable>
   );
 }
 
@@ -145,18 +78,9 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     padding: Spacing.three,
   },
-  list: {
-    gap: Spacing.one,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingVertical: Spacing.two,
-    minHeight: 56,
-  },
-  rowTitle: {
+  roleText: {
     flex: 1,
+    gap: 2,
   },
   meisterBadge: {
     width: 40,
@@ -165,9 +89,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  footnote: {
+  hint: {
+    marginTop: Spacing.three,
+  },
+  footer: {
     marginTop: 'auto',
     marginBottom: Spacing.four,
-    textAlign: 'center',
   },
 });

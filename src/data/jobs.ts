@@ -13,6 +13,7 @@ export async function fetchJobsForMechanicOnDate(
   const { data, error } = await supabase
     .from('jobs')
     .select('*, job_parts(*)')
+    .neq('status', 'storniert')
     .eq('mechanic_id', mechanicId)
     .eq('date', date)
     .order('slot');
@@ -28,6 +29,7 @@ export async function fetchJobsForMechanicInRange(
   const { data, error } = await supabase
     .from('jobs')
     .select('*, job_parts(*)')
+    .neq('status', 'storniert')
     .eq('mechanic_id', mechanicId)
     .gte('date', startDate)
     .lt('date', endDateExclusive)
@@ -42,6 +44,7 @@ export async function fetchJobsOnDate(date: string): Promise<JobWithParts[]> {
   const { data, error } = await supabase
     .from('jobs')
     .select('*, job_parts(*)')
+    .neq('status', 'storniert')
     .eq('date', date)
     .order('slot');
   if (error) throw error;
@@ -56,6 +59,7 @@ export async function fetchJobsInRange(
   const { data, error } = await supabase
     .from('jobs')
     .select('*, job_parts(*)')
+    .neq('status', 'storniert')
     .gte('date', startDate)
     .lt('date', endDateExclusive)
     .order('date')
@@ -118,15 +122,22 @@ export async function rescheduleJob(id: string, date: string, slot: string): Pro
   return mapJob(data);
 }
 
-export async function createJob(input: NewJobInput): Promise<Job> {
+/** Inserts as the signed-in member; RLS checks the workshop, the DB trigger fills starts_at from date/slot. */
+export async function createJob(input: NewJobInput, workshopId: string): Promise<Job> {
   const { data, error } = await supabase
     .from('jobs')
     .insert({
+      workshop_id: workshopId,
+      customer_id: input.customerId ?? null,
+      vehicle_id: input.vehicleId ?? null,
+      source: input.source ?? 'mobile',
       customer_name: input.customerName,
       customer_phone: input.customerPhone,
       vehicle_make: input.vehicleMake,
       vehicle_model: input.vehicleModel,
       license_plate: input.licensePlate,
+      vehicle_hsn: input.vehicleHsn ?? null,
+      vehicle_tsn: input.vehicleTsn ?? null,
       mileage_km: input.mileageKm ?? null,
       service_type: input.serviceType,
       service_label: input.serviceLabel,
