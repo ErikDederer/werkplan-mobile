@@ -1,7 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { mapBookingRequest } from '@/data/mappers';
 import { createJob } from '@/data/jobs';
-import { serviceLabelFor } from '@/domain/services';
 import type { BookingRequest, Job } from '@/types';
 
 export async function fetchPendingBookingRequests(): Promise<BookingRequest[]> {
@@ -14,31 +13,45 @@ export async function fetchPendingBookingRequests(): Promise<BookingRequest[]> {
   return (data ?? []).map(mapBookingRequest);
 }
 
-/** Same accept flow as the web dashboard's acceptBookingRequest: create a
- * job from the request, then mark it accepted. */
+/**
+ * Creates the job from the request and links it. Unlike the web dashboard
+ * (which runs the slot engine and assigns mechanic + bay), the mobile accept
+ * leaves the job unassigned for the Meister to assign; the DB still rejects
+ * overlaps once a mechanic is set.
+ */
 export async function acceptBookingRequest(
   request: BookingRequest,
+  serviceLabel: string,
+  workshopId: string,
   mechanicId?: string | null
 ): Promise<Job> {
-  const job = await createJob({
-    customerName: request.customerName,
-    customerPhone: request.phone,
-    vehicleMake: request.vehicleMake,
-    vehicleModel: request.vehicleModel,
-    licensePlate: request.licensePlate,
-    mileageKm: request.mileageKm,
-    serviceType: request.serviceType,
-    serviceLabel: serviceLabelFor(request.serviceType),
-    date: request.requestedDate,
-    slot: request.requestedSlot,
-    durationMinutes: request.durationMinutes,
-    mechanicId: mechanicId ?? null,
-    notes: request.note,
-  });
+  const job = await createJob(
+    {
+      customerId: request.customerId,
+      vehicleId: request.vehicleId,
+      source: request.source === 'phone' ? 'phone' : request.source === 'ai_chat' ? 'ai_chat' : 'website',
+      customerName: request.customerName,
+      customerPhone: request.phone,
+      vehicleMake: request.vehicleMake,
+      vehicleModel: request.vehicleModel,
+      licensePlate: request.licensePlate,
+      vehicleHsn: request.vehicleHsn,
+      vehicleTsn: request.vehicleTsn,
+      mileageKm: request.mileageKm,
+      serviceType: request.serviceType,
+      serviceLabel,
+      date: request.requestedDate,
+      slot: request.requestedSlot,
+      durationMinutes: request.durationMinutes,
+      mechanicId: mechanicId ?? null,
+      notes: request.note,
+    },
+    workshopId
+  );
 
   const { error } = await supabase
     .from('booking_requests')
-    .update({ status: 'angenommen' })
+    .update({ status: 'angenommen', job_id: job.id })
     .eq('id', request.id);
   if (error) throw error;
 

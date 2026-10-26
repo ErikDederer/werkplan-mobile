@@ -1,6 +1,7 @@
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
+import { AppState, Platform } from 'react-native';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -8,18 +9,26 @@ const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 export const isSupabaseConfigured = Boolean(url && anonKey);
 
 /**
- * Same shared Supabase project as the WerkPlan web dashboard, accessed with
- * the anon key directly from the device — there is no backend of its own.
- * See README.md "Datenbank & Demo" for the RLS policies this requires and
- * why they're broader than the web app's (which reads/writes mechanics,
- * jobs, job_parts only through a server-side Postgres connection that
- * bypasses RLS; this app has no such connection, so anon needs real access).
+ * Same Supabase project as the WerkPlan web dashboard. Users sign in with
+ * Supabase Auth; every query then runs as `authenticated` and RLS limits it
+ * to the user's workshop (workshop_members). The anon key alone can't read
+ * any table. The session is persisted in AsyncStorage and refreshed
+ * automatically while the app is in the foreground.
  */
 export const supabase = createClient(url ?? 'https://placeholder.supabase.co', anonKey ?? 'placeholder', {
   auth: {
     storage: AsyncStorage,
-    autoRefreshToken: false,
-    persistSession: false,
+    autoRefreshToken: true,
+    persistSession: true,
     detectSessionInUrl: false,
   },
 });
+
+// Recommended for React Native: only refresh tokens while the app is
+// active, so a backgrounded app doesn't keep a refresh timer running.
+if (Platform.OS !== 'web') {
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') supabase.auth.startAutoRefresh();
+    else supabase.auth.stopAutoRefresh();
+  });
+}

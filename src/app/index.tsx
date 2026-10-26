@@ -1,57 +1,50 @@
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MechanicAvatar } from '@/components/mechanic-avatar';
+import { Button } from '@/components/ui/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Radius, Spacing } from '@/constants/theme';
-import { fetchMechanics } from '@/data/mechanics';
+import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useTheme } from '@/hooks/use-theme';
 import { useRole } from '@/state/role-context';
-import type { Mechanic } from '@/types';
+import type { AppRole } from '@/types';
 
-function homeRouteFor(role: NonNullable<ReturnType<typeof useRole>['role']>) {
+function homeRouteFor(role: AppRole) {
   return role.kind === 'meister' ? '/(meister)/heute' : '/(mechanic)/tag';
 }
 
-export default function RolePickerScreen() {
+export default function LoginScreen() {
   const theme = useTheme();
-  const { role, isLoading, setRole } = useRole();
-  const [mechanics, setMechanics] = useState<Mechanic[] | null>(null);
-  const [loadError, setLoadError] = useState(false);
+  const { role, isLoading, membershipError, signIn, signOut } = useRole();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (isLoading) return;
-    if (role) {
-      router.replace(homeRouteFor(role));
-      SplashScreen.hideAsync();
-      return;
-    }
-    fetchMechanics()
-      .then(setMechanics)
-      .catch(() => setLoadError(true))
-      .finally(() => SplashScreen.hideAsync());
+    SplashScreen.hideAsync();
+    if (role) router.replace(homeRouteFor(role));
   }, [isLoading, role]);
 
-  async function chooseMeister() {
-    await setRole({ kind: 'meister' });
-    router.replace('/(meister)/heute');
-  }
-
-  async function chooseMechanic(mechanic: Mechanic) {
-    await setRole({
-      kind: 'mechanic',
-      mechanicId: mechanic.id,
-      name: mechanic.name,
-      initials: mechanic.initials,
-      colorHex: mechanic.colorHex,
-      dailyCapacityHours: mechanic.dailyCapacityHours,
-    });
-    router.replace('/(mechanic)/tag');
+  async function handleSubmit() {
+    setError(null);
+    setSubmitting(true);
+    const message = await signIn(email, password);
+    setSubmitting(false);
+    if (message) setError(message);
   }
 
   if (isLoading || role) {
@@ -62,91 +55,102 @@ export default function RolePickerScreen() {
     );
   }
 
+  const inputStyle = [
+    styles.input,
+    { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement },
+  ];
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ThemedText type="title" style={styles.heading}>
-          Wer sind Sie?
-        </ThemedText>
-        <ThemedText themeColor="textSecondary" style={styles.subheading}>
-          Wählen Sie Ihre Rolle aus. Sie können das jederzeit in den Einstellungen ändern.
-        </ThemedText>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            <ThemedText type="title" style={styles.heading}>
+              WerkPlan
+            </ThemedText>
+            <ThemedText themeColor="textSecondary" style={styles.subheading}>
+              Melden Sie sich mit Ihrem Werkstatt-Zugang an. Mechaniker sehen ihre Aufträge,
+              Meister zusätzlich Auslastung und Anfragen.
+            </ThemedText>
 
-        {loadError ? (
-          <ThemedText themeColor="destructive" style={styles.subheading}>
-            {isSupabaseConfigured
-              ? 'Verbindung zur Datenbank fehlgeschlagen. Bitte prüfen Sie die RLS-Policies (supabase/mobile-rls-policies.sql) und Ihre Internetverbindung.'
-              : 'Keine Supabase-Konfiguration gefunden. Bitte EXPO_PUBLIC_SUPABASE_URL und EXPO_PUBLIC_SUPABASE_ANON_KEY setzen (siehe .env.example und README).'}
-          </ThemedText>
-        ) : (
-          <FlatList
-            data={mechanics ?? []}
-            keyExtractor={(m) => m.id}
-            contentContainerStyle={styles.list}
-            ListHeaderComponent={
-              <RoleCard
-                title="Meister"
-                subtitle="Kalender, Zuweisung, Anfragen"
-                accessoryColor={theme.primary}
-                onPress={chooseMeister}
-              />
-            }
-            renderItem={({ item }) => (
-              <RoleCard
-                title={item.name}
-                subtitle="Mechaniker"
-                avatar={<MechanicAvatar initials={item.initials} colorHex={item.colorHex} size="lg" />}
-                onPress={() => chooseMechanic(item)}
-              />
+            {!isSupabaseConfigured && (
+              <ThemedText themeColor="destructive" style={styles.subheading}>
+                Keine Supabase-Konfiguration gefunden. Bitte EXPO_PUBLIC_SUPABASE_URL und
+                EXPO_PUBLIC_SUPABASE_ANON_KEY setzen (siehe .env.example und README).
+              </ThemedText>
             )}
-          />
-        )}
+
+            {membershipError && (
+              <View style={styles.notice}>
+                <ThemedText themeColor="destructive">{membershipError}</ThemedText>
+                <Button title="Abmelden" variant="outline" onPress={signOut} />
+              </View>
+            )}
+
+            <View style={styles.form}>
+              <View style={styles.field}>
+                <ThemedText type="smallBold" nativeID="email-label">
+                  E-Mail
+                </ThemedText>
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  keyboardType="email-address"
+                  textContentType="username"
+                  accessibilityLabelledBy="email-label"
+                  placeholder="name@werkstatt.de"
+                  placeholderTextColor={theme.textSecondary}
+                  style={inputStyle}
+                />
+              </View>
+              <View style={styles.field}>
+                <ThemedText type="smallBold" nativeID="password-label">
+                  Passwort
+                </ThemedText>
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry
+                  autoComplete="password"
+                  textContentType="password"
+                  accessibilityLabelledBy="password-label"
+                  onSubmitEditing={handleSubmit}
+                  returnKeyType="go"
+                  style={inputStyle}
+                />
+              </View>
+
+              {error && (
+                <ThemedText themeColor="destructive" accessibilityLiveRegion="polite">
+                  {error}
+                </ThemedText>
+              )}
+
+              <Button
+                title="Anmelden"
+                loading={submitting}
+                disabled={!email.trim() || !password}
+                onPress={handleSubmit}
+              />
+            </View>
+
+            <ThemedText type="small" themeColor="textSecondary" style={styles.footnote}>
+              Demo-Zugänge (Meister und Mechaniker) stehen im README.
+            </ThemedText>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </ThemedView>
   );
 }
 
-function RoleCard({
-  title,
-  subtitle,
-  avatar,
-  accessoryColor,
-  onPress,
-}: {
-  title: string;
-  subtitle: string;
-  avatar?: React.ReactNode;
-  accessoryColor?: string;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress}>
-      {({ pressed }) => (
-        <ThemedView
-          type="backgroundElement"
-          style={[styles.card, { opacity: pressed ? 0.7 : 1 }]}>
-          {avatar ?? (
-            <View style={[styles.meisterBadge, { backgroundColor: accessoryColor ?? theme.primary }]}>
-              <ThemedText type="subtitle" style={{ color: theme.primaryForeground }}>
-                M
-              </ThemedText>
-            </View>
-          )}
-          <View style={styles.cardText}>
-            <ThemedText type="subtitle">{title}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {subtitle}
-            </ThemedText>
-          </View>
-        </ThemedView>
-      )}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
+  },
+  flex: {
     flex: 1,
   },
   center: {
@@ -157,7 +161,10 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.five,
+  },
+  content: {
+    paddingTop: Spacing.six,
+    paddingBottom: Spacing.five,
   },
   heading: {
     marginBottom: Spacing.one,
@@ -165,28 +172,25 @@ const styles = StyleSheet.create({
   subheading: {
     marginBottom: Spacing.four,
   },
-  list: {
+  notice: {
+    gap: Spacing.two,
+    marginBottom: Spacing.four,
+  },
+  form: {
     gap: Spacing.three,
-    paddingBottom: Spacing.six,
   },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    borderRadius: Radius.lg,
-    padding: Spacing.three,
-    marginBottom: Spacing.three,
-    minHeight: 72,
+  field: {
+    gap: Spacing.one,
   },
-  meisterBadge: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
+  input: {
+    minHeight: MinTouchTarget,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.three,
+    fontSize: 16,
   },
-  cardText: {
-    flex: 1,
-    gap: 2,
+  footnote: {
+    marginTop: Spacing.five,
+    textAlign: 'center',
   },
 });

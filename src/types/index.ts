@@ -1,7 +1,14 @@
 // Mirrors the WerkPlan web dashboard's lib/repositories/types.ts — same
 // shape, since both apps read/write the same Supabase tables.
-export type JobStatus = 'angenommen' | 'wartet_auf_teile' | 'in_arbeit' | 'fertig' | 'abgeholt';
+export type JobStatus =
+  | 'angenommen'
+  | 'wartet_auf_teile'
+  | 'in_arbeit'
+  | 'fertig'
+  | 'abgeholt'
+  | 'storniert';
 
+/** The status stepper's pipeline; 'storniert' is a terminal side state. */
 export const JOB_STATUS_ORDER: JobStatus[] = [
   'angenommen',
   'wartet_auf_teile',
@@ -16,6 +23,7 @@ export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
   in_arbeit: 'In Arbeit',
   fertig: 'Fertig',
   abgeholt: 'Abgeholt',
+  storniert: 'Storniert',
 };
 
 export type PartStatus = 'benoetigt' | 'bestellt' | 'geliefert';
@@ -69,17 +77,23 @@ export type Job = {
 
 export type JobWithParts = Job & { parts: JobPart[] };
 
-export type BookingRequestStatus = 'neu' | 'angenommen' | 'abgelehnt';
+export type BookingRequestStatus = 'neu' | 'angenommen' | 'abgelehnt' | 'gebucht';
 
 export type BookingRequest = {
   id: string;
   customerName: string;
   phone: string;
-  email: string;
+  email: string | null;
+  preferredLanguage: string;
   vehicleMake: string;
   vehicleModel: string;
   licensePlate: string;
-  mileageKm: number;
+  vehicleHsn: string | null;
+  vehicleTsn: string | null;
+  mileageKm: number | null;
+  serviceId: string | null;
+  customerId: string | null;
+  vehicleId: string | null;
   serviceType: string;
   requestedDate: string;
   requestedSlot: string;
@@ -96,7 +110,12 @@ export type NewJobInput = {
   vehicleMake: string;
   vehicleModel: string;
   licensePlate: string;
+  vehicleHsn?: string | null;
+  vehicleTsn?: string | null;
   mileageKm?: number | null;
+  customerId?: string | null;
+  vehicleId?: string | null;
+  source?: 'manual' | 'website' | 'ai_chat' | 'phone' | 'mobile';
   serviceType: string;
   serviceLabel: string;
   date: string;
@@ -106,11 +125,16 @@ export type NewJobInput = {
   notes?: string | null;
 };
 
-/** Locally-persisted role selection (AsyncStorage). */
+/**
+ * The signed-in user's role, resolved from workshop_members after login.
+ * Owners use the Meister views.
+ */
 export type AppRole =
-  | { kind: 'meister' }
+  | { kind: 'meister'; workshopId: string; email: string }
   | {
       kind: 'mechanic';
+      workshopId: string;
+      email: string;
       mechanicId: string;
       name: string;
       initials: string;

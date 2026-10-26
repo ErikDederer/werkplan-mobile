@@ -27,6 +27,7 @@ import { fetchMechanics } from '@/data/mechanics';
 import { formatFullDayLabel } from '@/domain/calendar';
 import { useTheme } from '@/hooks/use-theme';
 import { useRole } from '@/state/role-context';
+import { friendlyError } from '@/data/errors';
 import type { JobStatus, JobWithParts, Mechanic, PartStatus } from '@/types';
 import { Feather } from '@expo/vector-icons';
 
@@ -84,8 +85,8 @@ export default function JobDetailScreen() {
       show('Mechaniker zugewiesen.');
       setAssignSheetOpen(false);
       load();
-    } catch {
-      show('Zuweisung fehlgeschlagen.', 'error');
+    } catch (err) {
+      show(friendlyError(err, 'Zuweisung fehlgeschlagen.'), 'error');
     }
   }
 
@@ -96,8 +97,8 @@ export default function JobDetailScreen() {
       show('Termin verschoben.');
       setRescheduleSheetOpen(false);
       load();
-    } catch {
-      show('Termin konnte nicht verschoben werden.', 'error');
+    } catch (err) {
+      show(friendlyError(err, 'Termin konnte nicht verschoben werden.'), 'error');
     }
   }
 
