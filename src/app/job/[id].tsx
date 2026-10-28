@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { AiConversationCard } from '@/components/ai-conversation-card';
 import { AssignSheet } from '@/components/assign-sheet';
+import { JobCommunication } from '@/components/job-communication';
 import { MechanicAvatar } from '@/components/mechanic-avatar';
 import { RescheduleSheet } from '@/components/reschedule-sheet';
 import { Button } from '@/components/ui/button';
@@ -218,6 +220,10 @@ export default function JobDetailScreen() {
             />
           )}
         </Card>
+
+        <JobCommunication job={job} isMeister={isMeister} onChanged={load} />
+
+        {job.createdByAi && <AiConversationCard jobId={job.id} notes={job.notes} isMeister={isMeister} />}
 
         {isMeister && (
           <Card>

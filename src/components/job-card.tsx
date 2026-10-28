@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/card';
 import { StatusBadge } from '@/components/status-badge';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
-import { JOB_STATUS_TONE } from '@/domain/status-styles';
+import { JOB_STATUS_TONE, STATUS_COLORS } from '@/domain/status-styles';
 import { useTheme } from '@/hooks/use-theme';
 import { JOB_STATUS_LABELS, type JobWithParts } from '@/types';
 
@@ -33,7 +33,21 @@ export function JobCard({
           highlighted && { borderColor: theme.accent, backgroundColor: `${theme.accent}14` },
         ]}>
         <View style={styles.topRow}>
-          <ThemedText type="subtitle">{job.slot}</ThemedText>
+          <View style={styles.slotRow}>
+            <ThemedText type="subtitle">{job.slot}</ThemedText>
+            {job.createdByAi && (
+              <View
+                accessibilityLabel="Vom KI-Assistenten gebucht"
+                style={[styles.aiBadge, { backgroundColor: theme.accent }]}>
+                <ThemedText type="small" style={[styles.aiBadgeText, { color: theme.accentForeground }]}>
+                  KI
+                </ThemedText>
+              </View>
+            )}
+            {job.customerConfirmedAt && (
+              <Feather name="calendar" size={14} color={STATUS_COLORS.good} accessibilityLabel="Vom Kunden bestätigt" />
+            )}
+          </View>
           <StatusBadge tone={JOB_STATUS_TONE[job.status]} label={JOB_STATUS_LABELS[job.status]} />
         </View>
 
@@ -69,6 +83,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  slotRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  aiBadge: {
+    borderRadius: 4,
+    paddingHorizontal: 5,
+  },
+  aiBadgeText: {
+    fontSize: 10,
+    lineHeight: 14,
+    fontWeight: '700',
   },
   vehicleRow: {
     flexDirection: 'row',
