@@ -5,6 +5,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/empty-state';
+import { HandoffSection } from '@/components/handoff-section';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -16,6 +17,7 @@ import {
   fetchPendingBookingRequests,
   subscribeToBookingRequests,
 } from '@/data/booking-requests';
+import { fetchOpenHandoffs, resolveHandoff } from '@/data/communication';
 import { friendlyError } from '@/data/errors';
 import { fetchJobsOnDate, hasSlotConflict } from '@/data/jobs';
 import { fetchMechanics } from '@/data/mechanics';
@@ -23,7 +25,8 @@ import { fetchServiceLabels } from '@/data/services';
 import { formatFullDayLabel } from '@/domain/calendar';
 import { useRequireRole } from '@/hooks/use-require-role';
 import { useTheme } from '@/hooks/use-theme';
-import type { BookingRequest } from '@/types';
+import { useRole } from '@/state/role-context';
+import type { AiConversation, BookingRequest } from '@/types';
 
 type RequestRow = BookingRequest & { hasConflict: boolean };
 
@@ -31,20 +34,24 @@ export default function AnfragenScreen() {
   const role = useRequireRole('meister');
   const theme = useTheme();
   const { show } = useToast();
+  const { session } = useRole();
 
   const [requests, setRequests] = useState<RequestRow[]>([]);
+  const [handoffs, setHandoffs] = useState<AiConversation[]>([]);
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [pending, mechanics, serviceLabels] = await Promise.all([
+      const [pending, mechanics, serviceLabels, openHandoffs] = await Promise.all([
         fetchPendingBookingRequests(),
         fetchMechanics(),
         fetchServiceLabels(),
+        fetchOpenHandoffs().catch(() => []),
       ]);
       setLabels(serviceLabels);
+      setHandoffs(openHandoffs);
       const mechanicIds = mechanics.map((m) => m.id);
       const uniqueDates = [...new Set(pending.map((r) => r.requestedDate))];
       const jobsByDate = new Map(
@@ -83,6 +90,20 @@ export default function AnfragenScreen() {
     }
   }
 
+  async function handleResolve(id: string) {
+    if (!session) return;
+    setPendingId(id);
+    try {
+      await resolveHandoff(id, session.user.id);
+      show('Als erledigt markiert.');
+      load();
+    } catch {
+      show('Konnte nicht gespeichert werden.', 'error');
+    } finally {
+      setPendingId(null);
+    }
+  }
+
   async function handleDecline(request: RequestRow) {
     setPendingId(request.id);
     try {
@@ -104,9 +125,14 @@ export default function AnfragenScreen() {
         data={requests}
         keyExtractor={(r) => r.id}
         contentContainerStyle={styles.list}
-        ListHeaderComponent={<ScreenHeader title="Anfragen" />}
+        ListHeaderComponent={
+          <>
+            <ScreenHeader title="Anfragen" />
+            <HandoffSection handoffs={handoffs} pendingId={pendingId} onResolve={handleResolve} />
+          </>
+        }
         ListEmptyComponent={
-          !loading ? (
+          !loading && handoffs.length === 0 ? (
             <EmptyState
               icon="inbox"
               title="Keine neuen Anfragen"
