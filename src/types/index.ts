@@ -70,9 +70,45 @@ export type Job = {
   durationMinutes: number;
   status: JobStatus;
   mechanicId: string | null;
+  source: JobSource;
+  /** Booked by the AI chat assistant on the website. */
+  createdByAi: boolean;
+  /** Vehicle is at the workshop ("Fahrzeug angenommen"). */
+  checkedInAt: string | null;
+  /** Customer confirmed via the link in the reminder. */
+  customerConfirmedAt: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type JobSource = 'manual' | 'website' | 'ai_chat' | 'phone' | 'mobile';
+
+export type NotificationChannel = 'email' | 'sms' | 'whatsapp';
+export type NotificationStatus = 'queued' | 'sending' | 'sent' | 'failed' | 'skipped' | 'cancelled';
+
+/** A customer message from WerkPlan's notification log (readable for owner/Meister only). */
+export type CustomerMessage = {
+  id: string;
+  event: string;
+  status: NotificationStatus;
+  channel: NotificationChannel | null;
+  recipient: string | null;
+  at: string;
+};
+
+/** AI chat conversation as WerkPlan shows it (German summary + original transcript). */
+export type AiConversation = {
+  id: string;
+  status: 'open' | 'booked' | 'handoff' | 'resolved' | 'closed';
+  language: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  customerEmail: string | null;
+  summaryDe: string | null;
+  handoffReasonDe: string | null;
+  handoffUrgency: 'normal' | 'urgent' | null;
+  lastMessageAt: string;
 };
 
 export type JobWithParts = Job & { parts: JobPart[] };
