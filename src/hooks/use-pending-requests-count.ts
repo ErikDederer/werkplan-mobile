@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
 
 import { fetchPendingBookingRequests, subscribeToBookingRequests } from '@/data/booking-requests';
+import { fetchOpenHandoffs } from '@/data/communication';
 
-/** Drives the "Anfragen" tab badge — refetches the count on any booking_requests change. */
+/** Drives the "Anfragen" tab badge: open requests plus AI-chat callback requests. */
 export function usePendingRequestsCount() {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     const refresh = () => {
-      fetchPendingBookingRequests()
-        .then((requests) => {
-          if (!cancelled) setCount(requests.length);
+      Promise.all([fetchPendingBookingRequests(), fetchOpenHandoffs().catch(() => [])])
+        .then(([requests, handoffs]) => {
+          if (!cancelled) setCount(requests.length + handoffs.length);
         })
         .catch(() => {});
     };

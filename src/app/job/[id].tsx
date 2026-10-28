@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { AiConversationCard } from '@/components/ai-conversation-card';
 import { AssignSheet } from '@/components/assign-sheet';
+import { JobCommunication } from '@/components/job-communication';
 import { MechanicAvatar } from '@/components/mechanic-avatar';
 import { RescheduleSheet } from '@/components/reschedule-sheet';
 import { Button } from '@/components/ui/button';
@@ -27,6 +29,7 @@ import { fetchMechanics } from '@/data/mechanics';
 import { formatFullDayLabel } from '@/domain/calendar';
 import { useTheme } from '@/hooks/use-theme';
 import { useRole } from '@/state/role-context';
+import { friendlyError } from '@/data/errors';
 import type { JobStatus, JobWithParts, Mechanic, PartStatus } from '@/types';
 import { Feather } from '@expo/vector-icons';
 
@@ -84,8 +87,8 @@ export default function JobDetailScreen() {
       show('Mechaniker zugewiesen.');
       setAssignSheetOpen(false);
       load();
-    } catch {
-      show('Zuweisung fehlgeschlagen.', 'error');
+    } catch (err) {
+      show(friendlyError(err, 'Zuweisung fehlgeschlagen.'), 'error');
     }
   }
 
@@ -96,8 +99,8 @@ export default function JobDetailScreen() {
       show('Termin verschoben.');
       setRescheduleSheetOpen(false);
       load();
-    } catch {
-      show('Termin konnte nicht verschoben werden.', 'error');
+    } catch (err) {
+      show(friendlyError(err, 'Termin konnte nicht verschoben werden.'), 'error');
     }
   }
 
@@ -217,6 +220,10 @@ export default function JobDetailScreen() {
             />
           )}
         </Card>
+
+        <JobCommunication job={job} isMeister={isMeister} onChanged={load} />
+
+        {job.createdByAi && <AiConversationCard jobId={job.id} notes={job.notes} isMeister={isMeister} />}
 
         {isMeister && (
           <Card>

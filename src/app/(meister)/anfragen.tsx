@@ -5,6 +5,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/empty-state';
+import { HandoffSection } from '@/components/handoff-section';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -16,13 +17,16 @@ import {
   fetchPendingBookingRequests,
   subscribeToBookingRequests,
 } from '@/data/booking-requests';
+import { fetchOpenHandoffs, resolveHandoff } from '@/data/communication';
+import { friendlyError } from '@/data/errors';
 import { fetchJobsOnDate, hasSlotConflict } from '@/data/jobs';
 import { fetchMechanics } from '@/data/mechanics';
+import { fetchServiceLabels } from '@/data/services';
 import { formatFullDayLabel } from '@/domain/calendar';
-import { serviceLabelFor } from '@/domain/services';
 import { useRequireRole } from '@/hooks/use-require-role';
 import { useTheme } from '@/hooks/use-theme';
-import type { BookingRequest } from '@/types';
+import { useRole } from '@/state/role-context';
+import type { AiConversation, BookingRequest } from '@/types';
 
 type RequestRow = BookingRequest & { hasConflict: boolean };
 
@@ -30,17 +34,24 @@ export default function AnfragenScreen() {
   const role = useRequireRole('meister');
   const theme = useTheme();
   const { show } = useToast();
+  const { session } = useRole();
 
   const [requests, setRequests] = useState<RequestRow[]>([]);
+  const [handoffs, setHandoffs] = useState<AiConversation[]>([]);
+  const [labels, setLabels] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [pending, mechanics] = await Promise.all([
+      const [pending, mechanics, serviceLabels, openHandoffs] = await Promise.all([
         fetchPendingBookingRequests(),
         fetchMechanics(),
+        fetchServiceLabels(),
+        fetchOpenHandoffs().catch(() => []),
       ]);
+      setLabels(serviceLabels);
+      setHandoffs(openHandoffs);
       const mechanicIds = mechanics.map((m) => m.id);
       const uniqueDates = [...new Set(pending.map((r) => r.requestedDate))];
       const jobsByDate = new Map(
@@ -66,13 +77,28 @@ export default function AnfragenScreen() {
   }, [load]);
 
   async function handleAccept(request: RequestRow) {
+    if (!role) return;
     setPendingId(request.id);
     try {
-      await acceptBookingRequest(request);
-      show('Anfrage angenommen — Auftrag im Kalender angelegt.');
+      await acceptBookingRequest(request, labels[request.serviceType] ?? request.serviceType, role.workshopId);
+      show('Anfrage angenommen — bitte noch einen Mechaniker zuweisen.');
+      load();
+    } catch (err) {
+      show(friendlyError(err, 'Anfrage konnte nicht angenommen werden.'), 'error');
+    } finally {
+      setPendingId(null);
+    }
+  }
+
+  async function handleResolve(id: string) {
+    if (!session) return;
+    setPendingId(id);
+    try {
+      await resolveHandoff(id, session.user.id);
+      show('Als erledigt markiert.');
       load();
     } catch {
-      show('Anfrage konnte nicht angenommen werden.', 'error');
+      show('Konnte nicht gespeichert werden.', 'error');
     } finally {
       setPendingId(null);
     }
@@ -99,9 +125,14 @@ export default function AnfragenScreen() {
         data={requests}
         keyExtractor={(r) => r.id}
         contentContainerStyle={styles.list}
-        ListHeaderComponent={<ScreenHeader title="Anfragen" />}
+        ListHeaderComponent={
+          <>
+            <ScreenHeader title="Anfragen" />
+            <HandoffSection handoffs={handoffs} pendingId={pendingId} onResolve={handleResolve} />
+          </>
+        }
         ListEmptyComponent={
-          !loading ? (
+          !loading && handoffs.length === 0 ? (
             <EmptyState
               icon="inbox"
               title="Keine neuen Anfragen"
@@ -120,13 +151,15 @@ export default function AnfragenScreen() {
                   </ThemedText>
                 </View>
                 <View style={[styles.serviceTag, { backgroundColor: theme.backgroundElement }]}>
-                  <ThemedText type="small">{serviceLabelFor(item.serviceType)}</ThemedText>
+                  <ThemedText type="small">{labels[item.serviceType] ?? item.serviceType}</ThemedText>
                 </View>
               </View>
 
               <DetailRow label="Fahrzeug" value={`${item.vehicleMake} ${item.vehicleModel}`} />
               <DetailRow label="Kennzeichen" value={item.licensePlate} mono />
-              <DetailRow label="Kilometerstand" value={`${item.mileageKm.toLocaleString('de-DE')} km`} />
+              {item.mileageKm !== null && (
+                <DetailRow label="Kilometerstand" value={`${item.mileageKm.toLocaleString('de-DE')} km`} />
+              )}
               <DetailRow
                 label="Wunschtermin"
                 value={`${formatFullDayLabel(item.requestedDate)}, ${item.requestedSlot}`}
