@@ -214,3 +214,20 @@ export function subscribeToAllJobs(onChange: () => void) {
     supabase.removeChannel(channel);
   };
 }
+
+/**
+ * "Fahrzeug angenommen": marks the car as checked in. Only the first
+ * check-in counts; a database trigger then queues the customer message
+ * (WerkPlan sends it within a minute).
+ */
+export async function checkInJob(id: string): Promise<Job | null> {
+  const { data, error } = await supabase
+    .from('jobs')
+    .update({ checked_in_at: new Date().toISOString() })
+    .eq('id', id)
+    .is('checked_in_at', null)
+    .select()
+    .maybeSingle();
+  if (error) throw error;
+  return data ? mapJob(data) : null;
+}
