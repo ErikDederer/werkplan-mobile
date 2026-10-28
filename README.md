@@ -43,11 +43,25 @@ Vordergrund ist. Abmelden über das Zahnrad-Icon (Einstellungen).
 - **Mechaniker** (`role = mechanic`): *Mein Tag*, *Woche*, Auftragsdetail
   mit Status-Stepper, Ersatzteil-Checkliste, Notiz, Kunde anrufen. Termine
   verschieben oder neu zuweisen verhindert ein Datenbank-Trigger.
+  „Fahrzeug angenommen“ markiert die Annahme; zusammen mit „Fertig“ löst
+  das automatisch die Kundennachricht aus (siehe unten).
 - **Meister** (`owner`/`meister`): *Heute* (KPIs, nicht zugewiesener Pool),
   *Anfragen* (annehmen/ablehnen), Auftragsdetail mit Zuweisung und
   Terminverschiebung. Angenommene Anfragen landen zunächst ohne Mechaniker
   im Pool; die automatische Zuweisung über die Slot-Engine gibt es in der
-  Web-App.
+  Web-App. Zusätzlich: Rückrufwünsche aus dem KI-Chat in *Anfragen*, im
+  Auftrag die gesendeten Kundennachrichten und bei KI-Buchungen Resümee,
+  Kundensprache und Gesprächsverlauf.
+
+## Kundennachrichten
+
+Die App sendet selbst nichts. Statuswechsel („Fahrzeug angenommen“,
+„Fertig“, „Abgeholt“) schreibt sie wie bisher in `jobs`; Datenbank-Trigger
+legen daraus Nachrichten in `notifications` an, und WerkPlan verschickt sie
+innerhalb einer Minute (E-Mail/SMS/WhatsApp, in der Sprache des Kunden).
+Bestätigt ein Kunde seinen Termin über den Link in der Erinnerung, erscheint
+im Auftrag „Termin vom Kunden bestätigt“ und auf der Karte ein Kalender-Symbol.
+Nachrichten und KI-Gespräche sind per RLS nur für Owner/Meister lesbar.
 
 ## Datenbank & Zugriff
 
