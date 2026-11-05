@@ -26,7 +26,7 @@ export function HandoffSection({
   return (
     <View style={styles.section}>
       <ThemedText type="small" themeColor="textSecondary" style={styles.heading}>
-        Rückrufwünsche aus dem KI-Chat
+        Rückrufwünsche aus KI-Chat und KI-Telefon
       </ThemedText>
       {handoffs.map((h) => (
         <Card key={h.id}>
@@ -36,6 +36,7 @@ export function HandoffSection({
               <ThemedText type="small" themeColor="textSecondary">
                 {new Date(h.lastMessageAt).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                 {h.language ? ` · ${LANGUAGE_LABELS[h.language] ?? h.language}` : ''}
+                {h.channel === 'phone' ? ' · Anruf' : ' · Chat'}
               </ThemedText>
             </View>
             <StatusBadge tone={h.handoffUrgency === 'urgent' ? 'critical' : 'neutral'} label={h.handoffUrgency === 'urgent' ? 'Dringend' : 'Rückruf'} />

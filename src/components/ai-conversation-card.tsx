@@ -34,13 +34,15 @@ export function AiConversationCard({ jobId, notes, isMeister }: { jobId: string;
   }
 
   // Mechanics don't see conversations (RLS); the booking note carries the gist.
-  const summary = conversation?.summaryDe ?? (notes?.startsWith('[KI-Chat]') ? notes.replace('[KI-Chat] ', '') : null);
+  const summary = conversation?.summaryDe ?? (notes && /^\[KI-(Chat|Telefon)\] /.test(notes) ? notes.replace(/^\[KI-(Chat|Telefon)\] /, '') : null);
 
   return (
     <Card>
       <View style={styles.header}>
         <Feather name="message-circle" size={16} color={theme.textSecondary} />
-        <ThemedText type="subtitle">Vom KI-Assistenten gebucht</ThemedText>
+        <ThemedText type="subtitle">
+          {conversation?.channel === 'phone' ? 'Vom KI-Telefonassistenten gebucht' : 'Vom KI-Assistenten gebucht'}
+        </ThemedText>
       </View>
       {conversation?.language && (
         <ThemedText type="small" themeColor="textSecondary">
