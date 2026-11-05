@@ -100,6 +100,8 @@ export type CustomerMessage = {
 /** AI chat conversation as WerkPlan shows it (German summary + original transcript). */
 export type AiConversation = {
   id: string;
+  /** 'phone' = AI phone agent (phase 6), otherwise the website chat. */
+  channel: 'chat' | 'phone';
   status: 'open' | 'booked' | 'handoff' | 'resolved' | 'closed';
   language: string | null;
   customerName: string | null;

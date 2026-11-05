@@ -56,6 +56,7 @@ export function mapCustomerMessage(row: any): CustomerMessage {
 export function mapAiConversation(row: any): AiConversation {
   return {
     id: row.id,
+    channel: row.channel === 'phone' ? 'phone' : 'chat',
     status: row.status,
     language: row.language,
     customerName: row.customer_name,
