@@ -30,7 +30,21 @@
           "imageWidth": 76
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "WerkPlan braucht Zugriff auf Ihre Fotos, um Befunde zu dokumentieren.",
+          "cameraPermission": "WerkPlan braucht die Kamera, um Befunde am Fahrzeug zu fotografieren."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "WerkPlan braucht das Mikrofon für Sprachnotizen zum Auftrag."
+        }
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,
