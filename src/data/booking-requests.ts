@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { mapBookingRequest } from '@/data/mappers';
 import { createJob } from '@/data/jobs';
+import { apiFetch, isWerkplanApiConfigured } from '@/data/werkplan-api';
 import type { BookingRequest, Job } from '@/types';
 
 export async function fetchPendingBookingRequests(): Promise<BookingRequest[]> {
@@ -71,4 +72,20 @@ export function subscribeToBookingRequests(onChange: () => void) {
   return () => {
     supabase.removeChannel(channel);
   };
+}
+
+/**
+ * Accepts through WerkPlan's slot engine (decision 12): mechanic and bay
+ * are assigned automatically, exactly like "Annehmen" in the dashboard.
+ * Returns false if the API isn't configured, so the caller can fall back
+ * to the direct (unassigned) accept.
+ */
+export async function acceptBookingRequestViaWerkPlan(id: string): Promise<boolean> {
+  if (!isWerkplanApiConfigured) return false;
+  await apiFetch<{ jobId: string }>(`/booking-requests/${id}/accept`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  return true;
 }
