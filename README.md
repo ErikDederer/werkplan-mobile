@@ -17,6 +17,12 @@ Werkstatt beschränkt.
    - `EXPO_PUBLIC_SUPABASE_ANON_KEY` — die **legacy JWT anon key** (siehe
      Kommentar in `.env.example`, warum nicht der neue
      `sb_publishable_...`-Key)
+   - `EXPO_PUBLIC_WERKPLAN_API_URL` — Basis-URL von WerkPlan für die
+     Mobile-API (Befunde mit Fotos, Sprachnotizen, Anfragen über die
+     Slot-Engine annehmen). Lokal z. B. `http://<IP-des-Rechners>:3000`
+     (nicht `localhost` – das Handy erreicht sonst sich selbst), sonst
+     `https://werkplan.vercel.app`. Ohne Wert sind diese Funktionen
+     ausgeblendet, alles andere läuft weiter direkt über Supabase.
 3. Konten anlegen: Jedes Konto braucht eine Zeile in `workshop_members`
    (Rolle `owner`/`meister` oder `mechanic` mit `mechanic_id`). Für die
    Demo legt `werkplan/scripts/create-demo-users.mjs` einen Meister- und
@@ -52,6 +58,44 @@ Vordergrund ist. Abmelden über das Zahnrad-Icon (Einstellungen).
   Web-App. Zusätzlich: Rückrufwünsche aus dem KI-Chat in *Anfragen*, im
   Auftrag die gesendeten Kundennachrichten und bei KI-Buchungen Resümee,
   Kundensprache und Gesprächsverlauf.
+
+## Phasen 4–9 in der App
+
+Neue Module, alle Expo-Go-kompatibel (SDK 54 unverändert):
+`expo-image-picker` (Kamera/Galerie), `expo-audio` (Sprachaufnahme; ersetzt
+das abgekündigte `expo-av`), `expo-asset` auf die SDK-54-Version gepinnt.
+
+- **Befunde (Mechaniker + Meister):** im Auftrag „Befund hinzufügen“ –
+  Dringlichkeit rot/gelb/grün, bis zu 6 Fotos, kurze Notiz und/oder
+  eingesprochene Sprachnotiz. Upload über die WerkPlan-Mobile-API
+  (`/api/mobile/v1`, Supabase-Token). WerkPlan transkribiert, die KI schreibt
+  den Kundentext in der Sprache des Kunden und schlägt Leistung + Preis vor;
+  der Meister prüft und verschickt in WerkPlan. Status (prüft / beim Kunden /
+  freigegeben / abgelehnt) erscheint in der App.
+- **Sprachnotizen zum Auftrag:** Aufnahme → Transkript + deutsche
+  Zusammenfassung landen in der Auftragsnotiz. Ohne Spracherkennungsdienst
+  ist das Transkript als „simuliert“ markiert.
+- **Anfragen annehmen (Meister):** über WerkPlan mit automatischer Zuweisung
+  von Mechaniker und Arbeitsplatz (vorher: unzugewiesen in den Pool).
+- **Anzahlung & Nichterscheinen:** im Auftrag Anzahlungsstatus und wie oft
+  der Kunde nicht erschienen ist; der Meister kann vergangene Termine als
+  „Nicht erschienen“ markieren (zählt beim Kunden, Anzahlung wird einbehalten).
+- **KI-Telefon:** Rückrufwünsche und gebuchte Termine aus Anrufen sind als
+  „Anruf“ bzw. „Vom KI-Telefonassistenten gebucht“ gekennzeichnet.
+- **Kostenvoranschläge** des Auftrags (Meister, nur lesen) und
+  **Kalender-Export**-Status des Termins.
+- **KI-Wochenbericht** auf „Heute“ (Meister): die Empfehlungen der Woche.
+
+### Demo (2 Minuten, App-Teil)
+
+1. Als `markus.fischer.demo@example.com` anmelden → heutiger Auftrag →
+   „Befund hinzufügen“ → „Dringend“, Foto aufnehmen, „Befund einsprechen“,
+   speichern. Nach wenigen Sekunden steht der Titel da.
+2. In WerkPlan (Meister) → Auftrag → *Befunde & Freigaben* → Text prüfen →
+   „Freigabe beim Kunden anfordern“ → Kundenlink öffnen → „Freigeben“.
+3. Zurück in der App: Status „Freigegeben“.
+4. Als `meister.demo@example.com`: *Heute* zeigt den KI-Wochenbericht;
+   *Anfragen* → „Annehmen“ teilt automatisch zu.
 
 ## Kundennachrichten
 
