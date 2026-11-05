@@ -7,6 +7,7 @@ import { AssignSheet } from '@/components/assign-sheet';
 import { FindingsSection } from '@/components/findings-section';
 import { JobEstimates } from '@/components/job-estimates';
 import { JobNoShow } from '@/components/job-no-show';
+import { JobExportStatus } from '@/components/job-export-status';
 import { JobCommunication } from '@/components/job-communication';
 import { MechanicAvatar } from '@/components/mechanic-avatar';
 import { RescheduleSheet } from '@/components/reschedule-sheet';
@@ -215,6 +216,7 @@ export default function JobDetailScreen() {
               {formatFullDayLabel(job.date)}, {job.slot}
             </ThemedText>
           </View>
+          {isMeister && <JobExportStatus jobId={job.id} />}
           {isMeister && (
             <Button
               title="Termin verschieben"
