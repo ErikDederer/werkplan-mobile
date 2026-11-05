@@ -4,6 +4,7 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInpu
 
 import { AiConversationCard } from '@/components/ai-conversation-card';
 import { AssignSheet } from '@/components/assign-sheet';
+import { FindingsSection } from '@/components/findings-section';
 import { JobCommunication } from '@/components/job-communication';
 import { MechanicAvatar } from '@/components/mechanic-avatar';
 import { RescheduleSheet } from '@/components/reschedule-sheet';
@@ -224,6 +225,8 @@ export default function JobDetailScreen() {
         <JobCommunication job={job} isMeister={isMeister} onChanged={load} />
 
         {job.createdByAi && <AiConversationCard jobId={job.id} notes={job.notes} isMeister={isMeister} />}
+
+        {job.status !== 'storniert' && <FindingsSection jobId={job.id} isMeister={isMeister} onNotesChanged={load} />}
 
         {isMeister && (
           <Card>

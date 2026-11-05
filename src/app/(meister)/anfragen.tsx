@@ -13,6 +13,7 @@ import { useToast } from '@/components/toast-provider';
 import { Radius, Spacing } from '@/constants/theme';
 import {
   acceptBookingRequest,
+  acceptBookingRequestViaWerkPlan,
   declineBookingRequest,
   fetchPendingBookingRequests,
   subscribeToBookingRequests,
@@ -80,8 +81,12 @@ export default function AnfragenScreen() {
     if (!role) return;
     setPendingId(request.id);
     try {
-      await acceptBookingRequest(request, labels[request.serviceType] ?? request.serviceType, role.workshopId);
-      show('Anfrage angenommen — bitte noch einen Mechaniker zuweisen.');
+      if (await acceptBookingRequestViaWerkPlan(request.id)) {
+        show('Anfrage angenommen – Mechaniker und Arbeitsplatz automatisch eingeplant.');
+      } else {
+        await acceptBookingRequest(request, labels[request.serviceType] ?? request.serviceType, role.workshopId);
+        show('Anfrage angenommen — bitte noch einen Mechaniker zuweisen.');
+      }
       load();
     } catch (err) {
       show(friendlyError(err, 'Anfrage konnte nicht angenommen werden.'), 'error');
