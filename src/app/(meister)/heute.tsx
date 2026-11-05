@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { SectionList, StyleSheet } from 'react-native';
 
 import { AssignSheet } from '@/components/assign-sheet';
+import { DigestCard } from '@/components/digest-card';
 import { EmptyState } from '@/components/empty-state';
 import { JobCard } from '@/components/job-card';
 import { KpiRow } from '@/components/kpi-row';
@@ -95,6 +96,7 @@ export default function HeuteScreen() {
               missingParts={missingParts}
               freeCapacityHours={freeCapacityHours}
             />
+            <DigestCard />
           </>
         }
         renderSectionHeader={({ section }) => (
