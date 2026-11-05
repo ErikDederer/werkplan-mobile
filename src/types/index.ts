@@ -77,6 +77,11 @@ export type Job = {
   checkedInAt: string | null;
   /** Customer confirmed via the link in the reminder. */
   customerConfirmedAt: string | null;
+  /** Meister marked "nicht erschienen" (status is 'storniert' then). */
+  noShowAt: string | null;
+  customerId: string | null;
+  /** ISO instant; date/slot are its workshop-local mirror. */
+  startsAt: string;
   notes: string | null;
   createdAt: string;
   updatedAt: string;

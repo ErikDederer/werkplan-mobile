@@ -6,6 +6,7 @@ import { AiConversationCard } from '@/components/ai-conversation-card';
 import { AssignSheet } from '@/components/assign-sheet';
 import { FindingsSection } from '@/components/findings-section';
 import { JobEstimates } from '@/components/job-estimates';
+import { JobNoShow } from '@/components/job-no-show';
 import { JobCommunication } from '@/components/job-communication';
 import { MechanicAvatar } from '@/components/mechanic-avatar';
 import { RescheduleSheet } from '@/components/reschedule-sheet';
@@ -224,6 +225,8 @@ export default function JobDetailScreen() {
         </Card>
 
         <JobCommunication job={job} isMeister={isMeister} onChanged={load} />
+
+        <JobNoShow job={job} isMeister={isMeister} onChanged={load} />
 
         {job.createdByAi && <AiConversationCard jobId={job.id} notes={job.notes} isMeister={isMeister} />}
 
